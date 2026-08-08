@@ -65,9 +65,26 @@ Automated tests cover the state machine; the actual multi-browser real-time beha
 6. Refresh tab B mid-voting — confirm it reconnects as the same participant with its vote intact.
 7. Close the room from tab A — confirm tab B is kicked out and the room ID no longer works.
 
-## Deploying to Azure (manual, minimal footprint)
+## Deploying to Render (free)
+
+For light/occasional usage this is the cheapest option — $0/month, no card required. The repo already includes `render.yaml`, so Render just needs to be pointed at it:
+
+1. Push the repo to GitHub (already done if you're reading this from `github.com/ayushabhijeet/planning-poker`).
+2. On [render.com](https://render.com), sign in with GitHub and authorize it to access the repo.
+3. Click **New +** → **Blueprint**, select this repo. Render reads `render.yaml` and provisions a free Web Service (`planning-poker`) automatically — no manual build/start command entry needed.
+4. Wait for the first build to finish, then open the assigned `https://planning-poker-xxxx.onrender.com` URL.
+
+Notes:
+
+- Free-tier services sleep after ~15 minutes with no traffic; the next request wakes it up, which takes roughly 30-50 seconds. Fine for scheduled grooming sessions — just expect a short delay if the first person joins after a long gap.
+- Azure's free App Service tier was considered and ruled out for this app specifically: it caps Linux apps at **5 concurrent WebSocket connections**, which real usage with multiple rooms will exceed. Render's free tier has no such cap.
+- To redeploy after code changes, just push to `master` — Render auto-deploys on push.
+
+## Deploying to Azure (manual, minimal footprint, ~$12-13/month)
 
 This app needs exactly **one Azure resource group with one App Service Plan and one Web App** — no database, no Redis, no SignalR service. Because state lives in server memory, the Web App must run as a **single instance** (do not enable autoscale).
+
+Note on cost: a Basic B1 Linux App Service Plan is ~$0.017/hour (~$12.40/month if left running continuously). Stopping the Web App does **not** stop this charge — Azure only stops billing once the App Service Plan itself is deleted — so there's no simple way to pay only for the hours you actually use without scripting a full teardown/redeploy around every session. If your usage is light and occasional, Render's free tier (above) is cheaper and simpler.
 
 Set a few variables and run through this once (replace `<...>` placeholders — the Web App name must be globally unique since it becomes `<name>.azurewebsites.net`):
 
