@@ -259,9 +259,18 @@ export function registerSocketHandlers(io: Server, roomStore: RoomStore): void {
 
     socket.on('disconnect', () => {
       if (!currentRoomId || !currentParticipantId) return;
-      roomStore.disconnectParticipant(currentRoomId, currentParticipantId, Date.now());
+
       const room = roomStore.getRoom(currentRoomId);
-      if (room) broadcastParticipants(room);
+      const participant = room?.participants.get(currentParticipantId);
+      // A page refresh races the old tab's socket closing against the new
+      // tab's socket reconnecting. If a newer connection has already taken
+      // over this participant, this disconnect event is stale — ignore it
+      // rather than incorrectly flipping a live participant back to offline.
+      if (participant && participant.socketId !== socket.id) return;
+
+      roomStore.disconnectParticipant(currentRoomId, currentParticipantId, Date.now());
+      const updatedRoom = roomStore.getRoom(currentRoomId);
+      if (updatedRoom) broadcastParticipants(updatedRoom);
     });
   });
 }
