@@ -343,6 +343,7 @@ textarea:focus {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  padding-bottom: 36px;
 }
 
 .room-header {
@@ -1047,4 +1048,18 @@ textarea {
   .modal {
     padding: 22px;
   }
+}
+
+.app-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: var(--text-faint);
+  background: linear-gradient(to top, var(--bg) 40%, transparent);
+  pointer-events: none;
+  z-index: 5;
 }
