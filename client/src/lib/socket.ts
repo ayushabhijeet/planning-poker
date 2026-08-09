@@ -4,6 +4,7 @@ import type { VoteValue } from './config';
 import type { AckResponse, ParticipantView, RevealPayload, RoomStateSnapshot, Vote } from './types';
 
 const STORAGE_KEY = 'grooming-session';
+const TOAST_DURATION_MS = 5000;
 
 interface StoredSession {
   roomId: string;
@@ -29,6 +30,12 @@ function storeSession(session: StoredSession | null): void {
 
 export type ConnectionStatus = 'connecting' | 'landing' | 'in-room';
 
+export interface Toast {
+  id: number;
+  message: string;
+  type: 'error' | 'info';
+}
+
 interface RoundStartedPayload {
   title: string;
   timerSeconds: number | null;
@@ -40,15 +47,59 @@ export type RoomSession = ReturnType<typeof useRoomSession>;
 export function useRoomSession() {
   const socketRef = useRef<Socket | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
+  const [connectionLost, setConnectionLost] = useState(false);
   const [roomState, setRoomState] = useState<RoomStateSnapshot | null>(null);
   const [myVote, setMyVote] = useState<Vote | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [closedMessage, setClosedMessage] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
   const [roundKey, setRoundKey] = useState(0);
+  const toastIdRef = useRef(0);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (message: string, type: Toast['type']) => {
+      const id = ++toastIdRef.current;
+      setToasts((prev) => [...prev, { id, message, type }]);
+      setTimeout(() => dismissToast(id), TOAST_DURATION_MS);
+    },
+    [dismissToast],
+  );
 
   useEffect(() => {
     const socket = io();
     socketRef.current = socket;
+
+    // Fires on the initial connection AND every time Socket.IO's built-in
+    // reconnection succeeds after a dropped connection. Re-attempting the
+    // stored rejoin here (rather than only once on mount) is what actually
+    // restores room membership after a network blip — without it, the
+    // client looks "connected" again but the server has no idea which room
+    // or participant this new connection belongs to.
+    socket.on('connect', () => {
+      setConnectionLost(false);
+      const stored = loadStoredSession();
+      if (!stored) {
+        setStatus('landing');
+        return;
+      }
+      socket.emit('rejoin-room', stored, (res: AckResponse<{ roomState: RoomStateSnapshot }>) => {
+        if (res.ok) {
+          setRoomState(res.roomState);
+          setMyVote(res.roomState.ticket?.myVote ?? null);
+          setStatus('in-room');
+        } else {
+          storeSession(null);
+          setStatus('landing');
+          pushToast('This room no longer exists.', 'error');
+        }
+      });
+    });
+
+    socket.on('disconnect', () => {
+      setConnectionLost(true);
+    });
 
     socket.on('participants-updated', (participants: ParticipantView[]) => {
       setRoomState((prev) => (prev ? { ...prev, participants } : prev));
@@ -98,80 +149,65 @@ export function useRoomSession() {
       storeSession(null);
       setRoomState(null);
       setMyVote(null);
-      setClosedMessage('The host closed this room.');
       setStatus('landing');
+      pushToast('The host closed this room.', 'info');
     });
 
     socket.on('error', (payload: { code: string; message: string }) => {
-      setErrorMessage(payload.message);
+      pushToast(payload.message, 'error');
     });
-
-    const stored = loadStoredSession();
-    if (stored) {
-      socket.emit(
-        'rejoin-room',
-        stored,
-        (res: AckResponse<{ roomState: RoomStateSnapshot }>) => {
-          if (res.ok) {
-            setRoomState(res.roomState);
-            setMyVote(res.roomState.ticket?.myVote ?? null);
-            setStatus('in-room');
-          } else {
-            storeSession(null);
-            setStatus('landing');
-          }
-        },
-      );
-    } else {
-      setStatus('landing');
-    }
 
     return () => {
       socket.disconnect();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const createRoom = useCallback((hostName: string): Promise<void> => {
-    return new Promise((resolve) => {
-      socketRef.current?.emit(
-        'create-room',
-        { hostName },
-        (res: AckResponse<{ roomId: string; participantId: string; roomState: RoomStateSnapshot }>) => {
-          if (res.ok) {
-            storeSession({ roomId: res.roomId, participantId: res.participantId });
-            setRoomState(res.roomState);
-            setMyVote(null);
-            setErrorMessage(null);
-            setStatus('in-room');
-          } else {
-            setErrorMessage(res.message);
-          }
-          resolve();
-        },
-      );
-    });
-  }, []);
+  const createRoom = useCallback(
+    (hostName: string): Promise<void> => {
+      return new Promise((resolve) => {
+        socketRef.current?.emit(
+          'create-room',
+          { hostName },
+          (res: AckResponse<{ roomId: string; participantId: string; roomState: RoomStateSnapshot }>) => {
+            if (res.ok) {
+              storeSession({ roomId: res.roomId, participantId: res.participantId });
+              setRoomState(res.roomState);
+              setMyVote(null);
+              setStatus('in-room');
+            } else {
+              pushToast(res.message, 'error');
+            }
+            resolve();
+          },
+        );
+      });
+    },
+    [pushToast],
+  );
 
-  const joinRoom = useCallback((roomId: string, name: string): Promise<void> => {
-    return new Promise((resolve) => {
-      socketRef.current?.emit(
-        'join-room',
-        { roomId, name },
-        (res: AckResponse<{ participantId: string; roomState: RoomStateSnapshot }>) => {
-          if (res.ok) {
-            storeSession({ roomId, participantId: res.participantId });
-            setRoomState(res.roomState);
-            setMyVote(res.roomState.ticket?.myVote ?? null);
-            setErrorMessage(null);
-            setStatus('in-room');
-          } else {
-            setErrorMessage(res.message);
-          }
-          resolve();
-        },
-      );
-    });
-  }, []);
+  const joinRoom = useCallback(
+    (roomId: string, name: string): Promise<void> => {
+      return new Promise((resolve) => {
+        socketRef.current?.emit(
+          'join-room',
+          { roomId, name },
+          (res: AckResponse<{ participantId: string; roomState: RoomStateSnapshot }>) => {
+            if (res.ok) {
+              storeSession({ roomId, participantId: res.participantId });
+              setRoomState(res.roomState);
+              setMyVote(res.roomState.ticket?.myVote ?? null);
+              setStatus('in-room');
+            } else {
+              pushToast(res.message, 'error');
+            }
+            resolve();
+          },
+        );
+      });
+    },
+    [pushToast],
+  );
 
   const startRound = useCallback((title: string, timerSeconds: number | null) => {
     socketRef.current?.emit('start-round', { title, timerSeconds });
@@ -196,11 +232,12 @@ export function useRoomSession() {
 
   return {
     status,
+    connectionLost,
     roomState,
     myVote,
     roundKey,
-    errorMessage,
-    closedMessage,
+    toasts,
+    dismissToast,
     createRoom,
     joinRoom,
     startRound,
@@ -208,6 +245,5 @@ export function useRoomSession() {
     revealRound,
     nextTicket,
     closeRoom,
-    clearError: () => setErrorMessage(null),
   };
 }

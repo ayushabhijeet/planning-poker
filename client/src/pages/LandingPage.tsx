@@ -10,7 +10,6 @@ export default function LandingPage({ session }: { session: RoomSession }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
-    session.clearError();
     if (mode === 'create') {
       await session.createRoom(name.trim());
     } else {
@@ -31,9 +30,6 @@ export default function LandingPage({ session }: { session: RoomSession }) {
         </div>
         <h1 className="gradient-text">Sprint Grooming</h1>
         <p className="subtitle">Vote on story points together, in real time.</p>
-
-        {session.closedMessage && <div className="banner">{session.closedMessage}</div>}
-        {session.errorMessage && <div className="banner banner-error">{session.errorMessage}</div>}
 
         <div className="tabs">
           <div className={`tab-thumb ${mode === 'join' ? 'tab-thumb-right' : ''}`} />

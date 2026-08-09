@@ -55,8 +55,6 @@ export default function RoomPage({ session }: { session: RoomSession }) {
         )}
       </header>
 
-      {session.errorMessage && <div className="banner banner-error">{session.errorMessage}</div>}
-
       <div className="room-body">
         <aside className="room-sidebar">
           <h3>Participants</h3>
