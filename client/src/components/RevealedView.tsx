@@ -1,7 +1,9 @@
+import { useMemo, useState } from 'react';
 import { avatarColorIndex, initials } from '../lib/avatarColor';
 import { voteValueColor } from '../lib/config';
 import type { RoomSession } from '../lib/socket';
 import type { TicketView } from '../lib/types';
+import ConfirmDialog from './ConfirmDialog';
 
 interface CardEntry {
   id: string;
@@ -9,6 +11,19 @@ interface CardEntry {
   note: string;
   value: string | null;
   color: string;
+}
+
+function shuffledDelays(count: number, stepMs: number): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const delays = new Array(count);
+  order.forEach((originalIndex, shuffledPosition) => {
+    delays[originalIndex] = shuffledPosition * stepMs;
+  });
+  return delays;
 }
 
 export default function RevealedView({
@@ -20,7 +35,13 @@ export default function RevealedView({
   isHost: boolean;
   ticket: TicketView;
 }) {
+  const [confirmingNext, setConfirmingNext] = useState(false);
   const reveal = ticket.reveal;
+
+  // A fresh shuffle per reveal (not per render) so the flip order is
+  // different and unpredictable every time, but stable while this reveal is showing.
+  const cardDelays = useMemo(() => shuffledDelays(reveal?.groups.reduce((s, g) => s + g.participants.length, 0) ?? 0, 90), [reveal]);
+
   if (!reveal) return null;
 
   const totalVotes = reveal.groups.reduce((sum, g) => sum + g.count, 0);
@@ -33,10 +54,11 @@ export default function RevealedView({
   const mostCommon = reveal.groups[0] ?? null;
   const consensus = reveal.groups.length === 1 && (reveal.groups[0]?.count ?? 0) >= 2 && reveal.nonVoters.length === 0;
 
+  const votedCards: CardEntry[] = reveal.groups.flatMap((group) =>
+    group.participants.map((p) => ({ id: p.id, name: p.name, note: p.note, value: group.value, color: voteValueColor(group.value) })),
+  );
   const cards: CardEntry[] = [
-    ...reveal.groups.flatMap((group) =>
-      group.participants.map((p) => ({ id: p.id, name: p.name, note: p.note, value: group.value, color: voteValueColor(group.value) })),
-    ),
+    ...votedCards,
     ...reveal.nonVoters.map((p) => ({ id: p.id, name: p.name, note: '', value: null, color: '' })),
   ];
 
@@ -86,7 +108,10 @@ export default function RevealedView({
           <div
             key={card.id}
             className={card.value === null ? 'vote-card vote-card-empty' : 'vote-card'}
-            style={{ animationDelay: `${i * 55}ms`, ...(card.value !== null ? { borderTopColor: card.color } : {}) }}
+            style={{
+              animationDelay: `${card.value !== null ? cardDelays[i] ?? 0 : Math.max(...cardDelays, 0) + 90}ms`,
+              ...(card.value !== null ? { borderTopColor: card.color } : {}),
+            }}
           >
             <div className="vote-card-value" style={card.value !== null ? { color: card.color } : undefined}>
               {card.value ?? '—'}
@@ -102,10 +127,23 @@ export default function RevealedView({
 
       {isHost && (
         <div className="host-controls">
-          <button type="button" className="btn btn-primary" onClick={session.nextTicket}>
+          <button type="button" className="btn btn-primary" onClick={() => setConfirmingNext(true)}>
             Next ticket →
           </button>
         </div>
+      )}
+
+      {confirmingNext && (
+        <ConfirmDialog
+          title="Move to the next ticket?"
+          message="This ticket's votes and notes won't be saved — there's no history to come back to."
+          confirmLabel="Next ticket"
+          onConfirm={() => {
+            session.nextTicket();
+            setConfirmingNext(false);
+          }}
+          onCancel={() => setConfirmingNext(false)}
+        />
       )}
     </div>
   );

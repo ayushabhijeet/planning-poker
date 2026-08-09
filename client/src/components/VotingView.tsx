@@ -3,6 +3,7 @@ import { avatarColorIndex, initials } from '../lib/avatarColor';
 import { MAX_NOTE_LENGTH, VOTE_VALUES, type VoteValue } from '../lib/config';
 import type { RoomSession } from '../lib/socket';
 import type { ParticipantView, TicketView, Vote } from '../lib/types';
+import VotingTable from './VotingTable';
 
 function useCountdown(timerEndsAt: number | null): number | null {
   const [remaining, setRemaining] = useState<number | null>(
@@ -109,61 +110,65 @@ export default function VotingView({
   }, [remaining, session]);
 
   return (
-    <div className="panel">
-      <div className="ticket-header">
-        <h2>{ticket.title}</h2>
-        {remaining !== null && ticket.timerSeconds && <CountdownRing remaining={remaining} total={ticket.timerSeconds} />}
-      </div>
+    <div className="voting-layout">
+      <div className="panel">
+        <div className="ticket-header">
+          <h2>{ticket.title}</h2>
+          {remaining !== null && ticket.timerSeconds && <CountdownRing remaining={remaining} total={ticket.timerSeconds} />}
+        </div>
 
-      <VotedAvatarStack participants={participants} votedIds={ticket.votedParticipantIds} />
+        <VotedAvatarStack participants={participants} votedIds={ticket.votedParticipantIds} />
 
-      <div className="bubble-row">
-        {VOTE_VALUES.map((value) => (
-          <button
-            key={value}
-            type="button"
-            className={value === selected ? 'bubble bubble-selected' : 'bubble'}
-            onClick={() => {
-              setSelected(value);
+        <div className="bubble-row">
+          {VOTE_VALUES.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={value === selected ? 'bubble bubble-selected' : 'bubble'}
+              onClick={() => {
+                setSelected(value);
+                setSubmitted(false);
+              }}
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+
+        <label className="note-label">
+          Notes (optional)
+          <textarea
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value.slice(0, MAX_NOTE_LENGTH));
               setSubmitted(false);
             }}
-          >
-            {value}
+            placeholder="Assumptions, edge cases, questions…"
+            rows={3}
+            maxLength={MAX_NOTE_LENGTH}
+          />
+          <span className="char-counter">
+            {note.length}/{MAX_NOTE_LENGTH}
+          </span>
+        </label>
+
+        <div className="actions">
+          <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={!selected}>
+            {submitted ? '✓ Vote submitted' : 'Submit vote'}
           </button>
-        ))}
-      </div>
-
-      <label className="note-label">
-        Notes (optional)
-        <textarea
-          value={note}
-          onChange={(e) => {
-            setNote(e.target.value.slice(0, MAX_NOTE_LENGTH));
-            setSubmitted(false);
-          }}
-          placeholder="Assumptions, edge cases, questions…"
-          rows={3}
-          maxLength={MAX_NOTE_LENGTH}
-        />
-        <span className="char-counter">
-          {note.length}/{MAX_NOTE_LENGTH}
-        </span>
-      </label>
-
-      <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={!selected}>
-          {submitted ? '✓ Vote submitted' : 'Submit vote'}
-        </button>
-        {submitted && <span className="submitted-hint">You can change your vote until reveal.</span>}
-      </div>
-
-      {isHost && (
-        <div className="host-controls">
-          <button type="button" className="btn btn-secondary" onClick={session.revealRound}>
-            Reveal now
-          </button>
+          {submitted && <span className="submitted-hint">You can change your vote until reveal.</span>}
         </div>
-      )}
+
+        {isHost && (
+          <div className="host-controls">
+            <button type="button" className="btn btn-secondary" onClick={session.revealRound}>
+              Reveal now
+            </button>
+          </div>
+        )}
+      </div>
+
+      <VotingTable participants={participants} votedIds={ticket.votedParticipantIds} />
     </div>
   );
 }
