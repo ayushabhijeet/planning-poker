@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { RoomStore, RoomStoreError } from '../src/roomStore.js';
+import { RoomStore, RoomStoreError, recordMissedVotes } from '../src/roomStore.js';
+import type { Participant, Ticket } from '../src/types.js';
+
+function participant(id: string, name: string): Participant {
+  return { id, name, socketId: null, connected: true, missedVotes: 0 };
+}
+
+function votingTicket(votes: Array<[string, string]>): Ticket {
+  return {
+    title: 'Sample',
+    timerSeconds: null,
+    timerEndsAt: null,
+    status: 'voting',
+    votes: new Map(votes.map(([id, value]) => [id, { value: value as never, note: '' }])),
+  };
+}
 
 const T0 = 1_700_000_000_000;
 
@@ -167,5 +182,80 @@ describe('RoomStore.sweepEmptyRooms', () => {
 
     expect(deletedIds).toEqual([]);
     expect(store.getRoom(room.id)).toBe(room);
+  });
+});
+
+describe('recordMissedVotes', () => {
+  it('increments missedVotes for participants who did not vote', () => {
+    const participants = new Map([
+      ['p1', participant('p1', 'Alice')],
+      ['p2', participant('p2', 'Bob')],
+    ]);
+    const ticket = votingTicket([['p1', '5']]);
+
+    recordMissedVotes(ticket, participants);
+
+    expect(participants.get('p1')?.missedVotes).toBe(0);
+    expect(participants.get('p2')?.missedVotes).toBe(1);
+  });
+
+  it('accumulates across multiple reveals', () => {
+    const participants = new Map([['p1', participant('p1', 'Alice')]]);
+    const ticket = votingTicket([]);
+
+    recordMissedVotes(ticket, participants);
+    recordMissedVotes(ticket, participants);
+
+    expect(participants.get('p1')?.missedVotes).toBe(2);
+  });
+
+  it('does not increment a participant who voted this round even if they missed a previous one', () => {
+    const participants = new Map([['p1', participant('p1', 'Alice')]]);
+    const missedTicket = votingTicket([]);
+    recordMissedVotes(missedTicket, participants);
+    expect(participants.get('p1')?.missedVotes).toBe(1);
+
+    const votedTicket = votingTicket([['p1', '3']]);
+    recordMissedVotes(votedTicket, participants);
+
+    expect(participants.get('p1')?.missedVotes).toBe(1);
+  });
+});
+
+describe('RoomStore.leaveRoom', () => {
+  it('removes the participant entirely from the room', () => {
+    const store = new RoomStore();
+    const { room } = store.createRoom('Alice', T0);
+    const { participantId: bobId } = store.joinRoom(room.id, 'Bob', T0);
+
+    store.leaveRoom(room.id, bobId, T0);
+
+    expect(room.participants.has(bobId)).toBe(false);
+    expect(room.participants.size).toBe(1);
+  });
+
+  it('stamps emptySince when the leaving participant was the last one connected', () => {
+    const store = new RoomStore();
+    const { room, participantId: hostId } = store.createRoom('Alice', T0);
+
+    store.leaveRoom(room.id, hostId, T0 + 1000);
+
+    expect(room.emptySince).toBe(T0 + 1000);
+  });
+
+  it('does not stamp emptySince if another connected participant remains', () => {
+    const store = new RoomStore();
+    const { room, participantId: hostId } = store.createRoom('Alice', T0);
+    store.joinRoom(room.id, 'Bob', T0);
+
+    store.leaveRoom(room.id, hostId, T0 + 1000);
+
+    expect(room.emptySince).toBeNull();
+  });
+
+  it('does nothing for a room that no longer exists', () => {
+    const store = new RoomStore();
+
+    expect(() => store.leaveRoom('NOPE00', 'anyone', T0)).not.toThrow();
   });
 });

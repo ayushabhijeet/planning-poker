@@ -43,11 +43,21 @@ export default function ParticipantList({
                 </span>
               )}
             </span>
-            <span className="participant-name">
-              <span className="participant-name-text">{p.name}</span>
-              {isYou && <span className="badge badge-you">You</span>}
-              {p.isHost && <span className="badge badge-host">Host</span>}
-            </span>
+            <div className="participant-info">
+              <span className="participant-name">
+                <span className="participant-name-text">{p.name}</span>
+                {isYou && <span className="badge badge-you">You</span>}
+                {p.isHost && <span className="badge badge-host">Host</span>}
+              </span>
+              {p.missedVotes > 0 && (
+                <span
+                  className="participant-missed"
+                  title={`Missed ${p.missedVotes} vote${p.missedVotes === 1 ? '' : 's'} this session`}
+                >
+                  {p.missedVotes} missed
+                </span>
+              )}
+            </div>
           </li>
         );
       })}

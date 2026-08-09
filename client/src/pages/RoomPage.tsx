@@ -26,6 +26,7 @@ function CheckIcon() {
 export default function RoomPage({ session }: { session: RoomSession }) {
   const [copied, setCopied] = useState(false);
   const [confirmingClose, setConfirmingClose] = useState(false);
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
   const roomState = session.roomState!;
   const isHost = roomState.you === roomState.hostId;
   const onlineCount = roomState.participants.filter((p) => p.connected).length;
@@ -48,9 +49,13 @@ export default function RoomPage({ session }: { session: RoomSession }) {
           </button>
           <span className="online-chip">{onlineCount} online</span>
         </div>
-        {isHost && (
+        {isHost ? (
           <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmingClose(true)}>
             Close room
+          </button>
+        ) : (
+          <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmingLeave(true)}>
+            Leave room
           </button>
         )}
       </header>
@@ -93,6 +98,19 @@ export default function RoomPage({ session }: { session: RoomSession }) {
             setConfirmingClose(false);
           }}
           onCancel={() => setConfirmingClose(false)}
+        />
+      )}
+
+      {confirmingLeave && (
+        <ConfirmDialog
+          title="Leave this room?"
+          message="You can rejoin later with the same room ID and name."
+          confirmLabel="Leave room"
+          onConfirm={() => {
+            session.leaveRoom();
+            setConfirmingLeave(false);
+          }}
+          onCancel={() => setConfirmingLeave(false)}
         />
       )}
     </div>

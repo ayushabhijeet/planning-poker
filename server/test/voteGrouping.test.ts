@@ -3,7 +3,7 @@ import { buildRevealPayload } from '../src/voteGrouping.js';
 import type { Participant, Ticket } from '../src/types.js';
 
 function participant(id: string, name: string): Participant {
-  return { id, name, socketId: null, connected: true };
+  return { id, name, socketId: null, connected: true, missedVotes: 0 };
 }
 
 function ticketWithVotes(votes: Array<[string, string, string]>): Ticket {

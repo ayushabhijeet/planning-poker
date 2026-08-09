@@ -592,13 +592,26 @@ textarea:focus {
   border: 2px solid var(--bg);
 }
 
-.participant-name {
+.participant-info {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.participant-name {
   font-size: 14px;
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+.participant-missed {
+  font-size: 11px;
+  color: var(--danger);
+  opacity: 0.85;
 }
 
 .participant-name-text {

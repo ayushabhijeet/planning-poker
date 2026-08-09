@@ -8,6 +8,7 @@ export interface Participant {
   name: string;
   socketId: string | null;
   connected: boolean;
+  missedVotes: number;
 }
 
 export interface Vote {
@@ -48,6 +49,7 @@ export interface ParticipantView {
   name: string;
   connected: boolean;
   isHost: boolean;
+  missedVotes: number;
 }
 
 export interface TicketView {

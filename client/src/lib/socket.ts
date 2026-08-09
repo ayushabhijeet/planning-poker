@@ -230,6 +230,14 @@ export function useRoomSession() {
     socketRef.current?.emit('close-room');
   }, []);
 
+  const leaveRoom = useCallback(() => {
+    socketRef.current?.emit('leave-room');
+    storeSession(null);
+    setRoomState(null);
+    setMyVote(null);
+    setStatus('landing');
+  }, []);
+
   return {
     status,
     connectionLost,
@@ -245,5 +253,6 @@ export function useRoomSession() {
     revealRound,
     nextTicket,
     closeRoom,
+    leaveRoom,
   };
 }

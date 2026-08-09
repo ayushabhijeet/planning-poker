@@ -1,6 +1,6 @@
 import type { Server, Socket } from 'socket.io';
 import { AUTO_REVEAL_GRACE_MS, MAX_NOTE_LENGTH, TIMER_OPTIONS, VOTE_VALUES } from './config.js';
-import { RoomStore, RoomStoreError } from './roomStore.js';
+import { RoomStore, RoomStoreError, recordMissedVotes } from './roomStore.js';
 import { buildRevealPayload } from './voteGrouping.js';
 import type {
   AckResponse,
@@ -39,6 +39,7 @@ function serializeRoomState(room: Room, viewerId: ParticipantId): RoomStateSnaps
       name: p.name,
       connected: p.connected,
       isHost: p.id === room.hostId,
+      missedVotes: p.missedVotes,
     })),
     ticket: ticketView(room.currentTicket, room.participants, viewerId),
   };
@@ -67,6 +68,7 @@ export function registerSocketHandlers(io: Server, roomStore: RoomStore): void {
         name: p.name,
         connected: p.connected,
         isHost: p.id === room.hostId,
+        missedVotes: p.missedVotes,
       })),
     );
   }
@@ -75,8 +77,10 @@ export function registerSocketHandlers(io: Server, roomStore: RoomStore): void {
     const ticket = room.currentTicket;
     if (!ticket || ticket.status !== 'voting') return;
     ticket.status = 'revealed';
+    recordMissedVotes(ticket, room.participants);
     clearRoomTimer(room.id);
     io.to(room.id).emit('round-revealed', buildRevealPayload(ticket, room.participants));
+    broadcastParticipants(room);
   }
 
   function scheduleAutoReveal(room: Room, ticket: Ticket, timerSeconds: number): void {
@@ -255,6 +259,34 @@ export function registerSocketHandlers(io: Server, roomStore: RoomStore): void {
       io.to(room.id).emit('room-closed');
       io.in(room.id).socketsLeave(room.id);
       roomStore.deleteRoom(room.id);
+    });
+
+    socket.on('leave-room', () => {
+      const room = currentRoom();
+      if (!room || !currentParticipantId) return;
+
+      if (currentParticipantId === room.hostId) {
+        socket.emit('error', { code: 'host-cannot-leave', message: 'Close the room instead of leaving it' });
+        return;
+      }
+
+      room.currentTicket?.votes.delete(currentParticipantId);
+      const leftRoomId = room.id;
+      roomStore.leaveRoom(leftRoomId, currentParticipantId, Date.now());
+      socket.leave(leftRoomId);
+
+      currentRoomId = null;
+      currentParticipantId = null;
+
+      const updatedRoom = roomStore.getRoom(leftRoomId);
+      if (updatedRoom) {
+        broadcastParticipants(updatedRoom);
+        if (updatedRoom.currentTicket?.status === 'voting') {
+          io.to(leftRoomId).emit('vote-count-updated', {
+            votedParticipantIds: Array.from(updatedRoom.currentTicket.votes.keys()),
+          });
+        }
+      }
     });
 
     socket.on('disconnect', () => {

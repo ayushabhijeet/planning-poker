@@ -1,5 +1,13 @@
 import { ROOM_ID_ALPHABET, ROOM_ID_LENGTH } from './config.js';
-import type { Participant, ParticipantId, Room } from './types.js';
+import type { Participant, ParticipantId, Room, Ticket } from './types.js';
+
+export function recordMissedVotes(ticket: Ticket, participants: Map<ParticipantId, Participant>): void {
+  for (const participant of participants.values()) {
+    if (!ticket.votes.has(participant.id)) {
+      participant.missedVotes += 1;
+    }
+  }
+}
 
 export type RoomStoreErrorCode = 'room-not-found' | 'name-taken' | 'participant-not-found';
 
@@ -51,6 +59,7 @@ export class RoomStore {
       name: hostName,
       socketId: null,
       connected: true,
+      missedVotes: 0,
     };
 
     const room: Room = {
@@ -92,6 +101,7 @@ export class RoomStore {
       name,
       socketId: null,
       connected: true,
+      missedVotes: 0,
     });
     room.emptySince = null;
     void now;
@@ -124,6 +134,20 @@ export class RoomStore {
     if (!anyoneConnected && room.emptySince === null) {
       room.emptySince = now;
     }
+  }
+
+  leaveRoom(roomId: string, participantId: ParticipantId, now: number): Room | undefined {
+    const room = this.rooms.get(roomId);
+    if (!room) return undefined;
+
+    room.participants.delete(participantId);
+
+    const anyoneConnected = Array.from(room.participants.values()).some((p) => p.connected);
+    if (!anyoneConnected && room.emptySince === null) {
+      room.emptySince = now;
+    }
+
+    return room;
   }
 
   deleteRoom(roomId: string): void {
