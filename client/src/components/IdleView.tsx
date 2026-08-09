@@ -9,9 +9,10 @@ export default function IdleView({ session, isHost }: { session: RoomSession; is
   if (!isHost) {
     return (
       <div className="panel panel-center empty-state">
-        <div className="empty-state-icon" aria-hidden="true">
-          🂠
-        </div>
+        <svg className="empty-state-icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
         <p>Waiting for the host to start grooming the next ticket…</p>
       </div>
     );

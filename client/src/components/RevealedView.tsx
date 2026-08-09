@@ -47,7 +47,14 @@ export default function RevealedView({
           <h2>{ticket.title}</h2>
           <p className="subtitle">Votes revealed</p>
         </div>
-        {consensus && <span className="consensus-badge">🎯 Consensus</span>}
+        {consensus && (
+          <span className="consensus-badge">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            Consensus
+          </span>
+        )}
       </div>
 
       {totalVotes > 0 && (

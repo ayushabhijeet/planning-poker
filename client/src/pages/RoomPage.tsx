@@ -41,6 +41,7 @@ export default function RoomPage({ session }: { session: RoomSession }) {
     <div className="room-page">
       <header className="room-header">
         <div className="room-id-block">
+          <img src="/favicon.svg" alt="" className="header-logo" />
           <span className="room-id-label">Room</span>
           <button type="button" className="room-id" onClick={handleCopy} title="Click to copy">
             <span>{roomState.roomId}</span>
