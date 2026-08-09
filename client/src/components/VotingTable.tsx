@@ -25,19 +25,26 @@ export default function VotingTable({
         {participants.map((p, i) => {
           const voted = votedSet.has(p.id);
           return (
-            <div
-              key={p.id}
-              className={voted ? 'poker-card poker-card-voted' : 'poker-card'}
-              style={{ animationDelay: `${(i % 6) * 0.4}s` }}
-            >
-              <div className="poker-card-back" />
-              {voted && (
-                <span className="poker-card-check">
-                  <CheckIcon />
+            <div key={p.id} className="poker-seat">
+              <div
+                className={voted ? 'poker-card poker-card-voted' : 'poker-card'}
+                style={{ animationDelay: `${(i % 6) * 0.4}s` }}
+              >
+                <div className="poker-card-back" />
+                <span className="poker-card-suit" aria-hidden="true">
+                  ♠
                 </span>
-              )}
-              <span className={`avatar avatar-sm avatar-c${avatarColorIndex(p.id)} poker-card-avatar`}>
-                {initials(p.name)}
+                {voted && (
+                  <span className="poker-card-check">
+                    <CheckIcon />
+                  </span>
+                )}
+                <span className={`avatar avatar-sm avatar-c${avatarColorIndex(p.id)} poker-card-avatar`}>
+                  {initials(p.name)}
+                </span>
+              </div>
+              <span className="poker-seat-name" title={p.name}>
+                {p.name}
               </span>
             </div>
           );
