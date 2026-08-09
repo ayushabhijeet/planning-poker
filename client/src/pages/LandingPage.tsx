@@ -24,9 +24,11 @@ export default function LandingPage({ session }: { session: RoomSession }) {
       <div className="bg-orb bg-orb-2" />
       <div className="card card-landing">
         <div className="brand-mark">
-          <img src="/favicon.svg" alt="" className="brand-logo" />
+          <span className="brand-cards" aria-hidden="true">
+            🂡
+          </span>
         </div>
-        <h1 className="brand-title">Sprint Grooming</h1>
+        <h1 className="gradient-text">Sprint Grooming</h1>
         <p className="subtitle">Vote on story points together, in real time.</p>
 
         <div className="tabs">
