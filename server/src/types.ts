@@ -9,6 +9,7 @@ export interface Participant {
   socketId: string | null;
   connected: boolean;
   missedVotes: number;
+  isObserver: boolean;
 }
 
 export interface Vote {
@@ -50,6 +51,7 @@ export interface ParticipantView {
   connected: boolean;
   isHost: boolean;
   missedVotes: number;
+  isObserver: boolean;
 }
 
 export interface TicketView {
@@ -74,11 +76,13 @@ export type AckResponse<T> = ({ ok: true } & T) | { ok: false; code: string; mes
 
 export interface CreateRoomPayload {
   hostName: string;
+  asObserver?: boolean;
 }
 
 export interface JoinRoomPayload {
   roomId: string;
   name: string;
+  asObserver?: boolean;
 }
 
 export interface RejoinRoomPayload {

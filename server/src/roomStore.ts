@@ -3,7 +3,7 @@ import type { Participant, ParticipantId, Room, Ticket } from './types.js';
 
 export function recordMissedVotes(ticket: Ticket, participants: Map<ParticipantId, Participant>): void {
   for (const participant of participants.values()) {
-    if (!ticket.votes.has(participant.id)) {
+    if (!participant.isObserver && !ticket.votes.has(participant.id)) {
       participant.missedVotes += 1;
     }
   }
@@ -52,7 +52,7 @@ export class RoomStore {
     );
   }
 
-  createRoom(hostName: string, now: number): { room: Room; participantId: ParticipantId } {
+  createRoom(hostName: string, now: number, isObserver = false): { room: Room; participantId: ParticipantId } {
     const participantId = generateParticipantId();
     const host: Participant = {
       id: participantId,
@@ -60,6 +60,7 @@ export class RoomStore {
       socketId: null,
       connected: true,
       missedVotes: 0,
+      isObserver,
     };
 
     const room: Room = {
@@ -79,7 +80,12 @@ export class RoomStore {
     return this.rooms.get(roomId);
   }
 
-  joinRoom(roomId: string, name: string, now: number): { room: Room; participantId: ParticipantId } {
+  joinRoom(
+    roomId: string,
+    name: string,
+    now: number,
+    isObserver = false,
+  ): { room: Room; participantId: ParticipantId } {
     const room = this.requireRoom(roomId);
 
     const existing = this.findParticipantByName(room, name);
@@ -89,7 +95,8 @@ export class RoomStore {
       }
       // Same name, currently disconnected: treat this as reclaiming that
       // identity (e.g. they lost their local session and came back) rather
-      // than permanently locking out a name nobody is actively using.
+      // than permanently locking out a name nobody is actively using. Their
+      // existing role (observer or not) carries over unchanged.
       existing.connected = true;
       room.emptySince = null;
       return { room, participantId: existing.id };
@@ -102,6 +109,7 @@ export class RoomStore {
       socketId: null,
       connected: true,
       missedVotes: 0,
+      isObserver,
     });
     room.emptySince = null;
     void now;

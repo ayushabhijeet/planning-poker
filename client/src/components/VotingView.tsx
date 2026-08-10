@@ -70,12 +70,14 @@ function VotedAvatarStack({ participants, votedIds }: { participants: Participan
 export default function VotingView({
   session,
   isHost,
+  isObserver,
   ticket,
   initialVote,
   participants,
 }: {
   session: RoomSession;
   isHost: boolean;
+  isObserver: boolean;
   ticket: TicketView;
   initialVote: Vote | null;
   participants: ParticipantView[];
@@ -85,11 +87,21 @@ export default function VotingView({
   const [submitted, setSubmitted] = useState(Boolean(initialVote));
 
   const remaining = useCountdown(ticket.timerEndsAt);
+  const voters = participants.filter((p) => !p.isObserver);
 
   function handleSubmit() {
     if (!selected) return;
     session.submitVote(selected, note.trim());
     setSubmitted(true);
+  }
+
+  function handleReveal() {
+    // If the host picked a bubble but never clicked Submit, submit it now —
+    // same socket, so this is guaranteed to be processed before reveal-round.
+    if (selected) {
+      session.submitVote(selected, note.trim());
+    }
+    session.revealRound();
   }
 
   // Auto-submit whatever is currently selected the instant the countdown hits
@@ -101,13 +113,13 @@ export default function VotingView({
   const autoSubmittedRef = useRef(false);
 
   useEffect(() => {
-    if (remaining !== 0 || autoSubmittedRef.current) return;
+    if (remaining !== 0 || autoSubmittedRef.current || isObserver) return;
     autoSubmittedRef.current = true;
     if (selectedRef.current) {
       session.submitVote(selectedRef.current, noteRef.current.trim());
       setSubmitted(true);
     }
-  }, [remaining, session]);
+  }, [remaining, session, isObserver]);
 
   return (
     <div className="voting-layout">
@@ -117,58 +129,64 @@ export default function VotingView({
           {remaining !== null && ticket.timerSeconds && <CountdownRing remaining={remaining} total={ticket.timerSeconds} />}
         </div>
 
-        <VotedAvatarStack participants={participants} votedIds={ticket.votedParticipantIds} />
+        <VotedAvatarStack participants={voters} votedIds={ticket.votedParticipantIds} />
 
-        <div className="bubble-row">
-          {VOTE_VALUES.map((value) => (
-            <button
-              key={value}
-              type="button"
-              className={value === selected ? 'bubble bubble-selected' : 'bubble'}
-              onClick={() => {
-                setSelected(value);
-                setSubmitted(false);
-              }}
-            >
-              {value}
-            </button>
-          ))}
-        </div>
+        {isObserver ? (
+          <div className="observer-notice">You're observing this round — sit back and watch the votes come in.</div>
+        ) : (
+          <>
+            <div className="bubble-row">
+              {VOTE_VALUES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={value === selected ? 'bubble bubble-selected' : 'bubble'}
+                  onClick={() => {
+                    setSelected(value);
+                    setSubmitted(false);
+                  }}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
 
-        <label className="note-label">
-          Notes (optional)
-          <textarea
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value.slice(0, MAX_NOTE_LENGTH));
-              setSubmitted(false);
-            }}
-            placeholder="Assumptions, edge cases, questions…"
-            rows={3}
-            maxLength={MAX_NOTE_LENGTH}
-          />
-          <span className="char-counter">
-            {note.length}/{MAX_NOTE_LENGTH}
-          </span>
-        </label>
+            <label className="note-label">
+              Notes (optional)
+              <textarea
+                value={note}
+                onChange={(e) => {
+                  setNote(e.target.value.slice(0, MAX_NOTE_LENGTH));
+                  setSubmitted(false);
+                }}
+                placeholder="Assumptions, edge cases, questions…"
+                rows={3}
+                maxLength={MAX_NOTE_LENGTH}
+              />
+              <span className="char-counter">
+                {note.length}/{MAX_NOTE_LENGTH}
+              </span>
+            </label>
 
-        <div className="actions">
-          <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={!selected}>
-            {submitted ? '✓ Vote submitted' : 'Submit vote'}
-          </button>
-          {submitted && <span className="submitted-hint">You can change your vote until reveal.</span>}
-        </div>
+            <div className="actions">
+              <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={!selected}>
+                {submitted ? '✓ Vote submitted' : 'Submit vote'}
+              </button>
+              {submitted && <span className="submitted-hint">You can change your vote until reveal.</span>}
+            </div>
+          </>
+        )}
 
         {isHost && (
           <div className="host-controls">
-            <button type="button" className="btn btn-secondary" onClick={session.revealRound}>
+            <button type="button" className="btn btn-secondary" onClick={handleReveal}>
               Reveal now
             </button>
           </div>
         )}
       </div>
 
-      <VotingTable participants={participants} votedIds={ticket.votedParticipantIds} />
+      <VotingTable participants={voters} votedIds={ticket.votedParticipantIds} />
     </div>
   );
 }

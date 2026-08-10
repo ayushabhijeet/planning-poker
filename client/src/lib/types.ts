@@ -8,6 +8,7 @@ export interface ParticipantView {
   connected: boolean;
   isHost: boolean;
   missedVotes: number;
+  isObserver: boolean;
 }
 
 export interface Vote {

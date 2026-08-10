@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildRevealPayload } from '../src/voteGrouping.js';
 import type { Participant, Ticket } from '../src/types.js';
 
-function participant(id: string, name: string): Participant {
-  return { id, name, socketId: null, connected: true, missedVotes: 0 };
+function participant(id: string, name: string, isObserver = false): Participant {
+  return { id, name, socketId: null, connected: true, missedVotes: 0, isObserver };
 }
 
 function ticketWithVotes(votes: Array<[string, string, string]>): Ticket {
@@ -96,6 +96,18 @@ describe('buildRevealPayload', () => {
     const payload = buildRevealPayload(ticket, participants);
 
     expect(payload.nonVoters).toEqual([{ id: 'p2', name: 'Bob' }]);
+  });
+
+  it('excludes observers from nonVoters even if they did not vote', () => {
+    const participants = new Map([
+      ['p1', participant('p1', 'Alice')],
+      ['p2', participant('p2', 'Carol', true)],
+    ]);
+    const ticket = ticketWithVotes([['p1', '5', '']]);
+
+    const payload = buildRevealPayload(ticket, participants);
+
+    expect(payload.nonVoters).toEqual([]);
   });
 
   it('returns empty groups and all participants as non-voters when nobody voted', () => {

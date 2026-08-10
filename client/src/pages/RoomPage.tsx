@@ -30,6 +30,7 @@ export default function RoomPage({ session }: { session: RoomSession }) {
   const roomState = session.roomState!;
   const isHost = roomState.you === roomState.hostId;
   const onlineCount = roomState.participants.filter((p) => p.connected).length;
+  const isObserver = roomState.participants.find((p) => p.id === roomState.you)?.isObserver ?? false;
 
   function handleCopy() {
     navigator.clipboard?.writeText(roomState.roomId).then(() => {
@@ -77,6 +78,7 @@ export default function RoomPage({ session }: { session: RoomSession }) {
               key={session.roundKey}
               session={session}
               isHost={isHost}
+              isObserver={isObserver}
               ticket={roomState.ticket}
               initialVote={session.myVote}
               participants={roomState.participants}

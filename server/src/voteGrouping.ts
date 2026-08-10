@@ -28,7 +28,7 @@ export function buildRevealPayload(
     });
 
   const nonVoters = Array.from(participants.values())
-    .filter((p) => !ticket.votes.has(p.id))
+    .filter((p) => !p.isObserver && !ticket.votes.has(p.id))
     .map((p) => ({ id: p.id, name: p.name }));
 
   return { groups, nonVoters };

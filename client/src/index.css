@@ -185,6 +185,20 @@ label {
   font-weight: 500;
 }
 
+.checkbox-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.checkbox-label input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 input,
 select,
 textarea {
@@ -647,6 +661,12 @@ textarea:focus {
   border: 1px solid rgba(99, 102, 241, 0.3);
 }
 
+.badge-observer {
+  background: var(--surface-3);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+}
+
 .avatar-stack {
   display: flex;
 }
@@ -800,6 +820,16 @@ textarea:focus {
   margin-bottom: 22px;
 }
 
+.observer-notice {
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
 .vote-progress {
   color: var(--text-muted);
   font-size: 13px;
@@ -882,17 +912,17 @@ textarea {
 .voting-layout .panel {
   flex: 1 1 380px;
   min-width: 320px;
+  max-width: 480px;
 }
 
 .voting-table-panel {
-  flex: 1 1 200px;
-  min-width: 180px;
-  max-width: 260px;
+  flex: 2 1 280px;
+  min-width: 220px;
 }
 
 .poker-table {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   gap: 18px 14px;
   margin-top: 12px;
 }

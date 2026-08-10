@@ -40,6 +40,7 @@ function serializeRoomState(room: Room, viewerId: ParticipantId): RoomStateSnaps
       connected: p.connected,
       isHost: p.id === room.hostId,
       missedVotes: p.missedVotes,
+      isObserver: p.isObserver,
     })),
     ticket: ticketView(room.currentTicket, room.participants, viewerId),
   };
@@ -69,6 +70,7 @@ export function registerSocketHandlers(io: Server, roomStore: RoomStore): void {
         connected: p.connected,
         isHost: p.id === room.hostId,
         missedVotes: p.missedVotes,
+        isObserver: p.isObserver,
       })),
     );
   }
@@ -116,7 +118,7 @@ export function registerSocketHandlers(io: Server, roomStore: RoomStore): void {
         return;
       }
 
-      const { room, participantId } = roomStore.createRoom(hostName, Date.now());
+      const { room, participantId } = roomStore.createRoom(hostName, Date.now(), Boolean(payload?.asObserver));
       const participant = room.participants.get(participantId);
       if (participant) participant.socketId = socket.id;
 
@@ -135,7 +137,7 @@ export function registerSocketHandlers(io: Server, roomStore: RoomStore): void {
       }
 
       try {
-        const { room, participantId } = roomStore.joinRoom(payload.roomId, name, Date.now());
+        const { room, participantId } = roomStore.joinRoom(payload.roomId, name, Date.now(), Boolean(payload?.asObserver));
         const participant = room.participants.get(participantId);
         if (participant) participant.socketId = socket.id;
 
@@ -217,6 +219,10 @@ export function registerSocketHandlers(io: Server, roomStore: RoomStore): void {
     socket.on('submit-vote', (payload: SubmitVotePayload) => {
       const room = currentRoom();
       if (!room || !currentParticipantId) return;
+      if (room.participants.get(currentParticipantId)?.isObserver) {
+        socket.emit('error', { code: 'observers-cannot-vote', message: 'Observers cannot submit votes' });
+        return;
+      }
       const ticket = room.currentTicket;
       if (!ticket || ticket.status !== 'voting') {
         socket.emit('error', { code: 'no-active-round', message: 'No round is currently open for voting' });

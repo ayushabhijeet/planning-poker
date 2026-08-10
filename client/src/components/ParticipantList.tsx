@@ -9,6 +9,13 @@ function CheckIcon() {
   );
 }
 
+// Host first, then the viewer's own row, then everyone else in their
+// original (join) order — Array.sort is stable, so ties keep that order.
+function sortForViewer(participants: ParticipantView[], youId: ParticipantId): ParticipantView[] {
+  const rank = (p: ParticipantView) => (p.isHost ? 0 : p.id === youId ? 1 : 2);
+  return [...participants].sort((a, b) => rank(a) - rank(b));
+}
+
 export default function ParticipantList({
   participants,
   votedIds,
@@ -19,10 +26,11 @@ export default function ParticipantList({
   youId: ParticipantId;
 }) {
   const votedSet = new Set(votedIds ?? []);
+  const sorted = sortForViewer(participants, youId);
 
   return (
     <ul className="participant-list">
-      {participants.map((p) => {
+      {sorted.map((p) => {
         const isYou = p.id === youId;
         return (
           <li
@@ -48,6 +56,7 @@ export default function ParticipantList({
                 <span className="participant-name-text">{p.name}</span>
                 {isYou && <span className="badge badge-you">You</span>}
                 {p.isHost && <span className="badge badge-host">Host</span>}
+                {p.isObserver && <span className="badge badge-observer">Observer</span>}
               </span>
               {p.missedVotes > 0 && (
                 <span

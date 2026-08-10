@@ -164,11 +164,11 @@ export function useRoomSession() {
   }, []);
 
   const createRoom = useCallback(
-    (hostName: string): Promise<void> => {
+    (hostName: string, asObserver: boolean): Promise<void> => {
       return new Promise((resolve) => {
         socketRef.current?.emit(
           'create-room',
-          { hostName },
+          { hostName, asObserver },
           (res: AckResponse<{ roomId: string; participantId: string; roomState: RoomStateSnapshot }>) => {
             if (res.ok) {
               storeSession({ roomId: res.roomId, participantId: res.participantId });
@@ -187,11 +187,11 @@ export function useRoomSession() {
   );
 
   const joinRoom = useCallback(
-    (roomId: string, name: string): Promise<void> => {
+    (roomId: string, name: string, asObserver: boolean): Promise<void> => {
       return new Promise((resolve) => {
         socketRef.current?.emit(
           'join-room',
-          { roomId, name },
+          { roomId, name, asObserver },
           (res: AckResponse<{ participantId: string; roomState: RoomStateSnapshot }>) => {
             if (res.ok) {
               storeSession({ roomId, participantId: res.participantId });

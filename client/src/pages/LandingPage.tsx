@@ -5,15 +5,16 @@ export default function LandingPage({ session }: { session: RoomSession }) {
   const [mode, setMode] = useState<'create' | 'join'>('create');
   const [name, setName] = useState('');
   const [roomId, setRoomId] = useState('');
+  const [asObserver, setAsObserver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     if (mode === 'create') {
-      await session.createRoom(name.trim());
+      await session.createRoom(name.trim(), asObserver);
     } else {
-      await session.joinRoom(roomId.trim().toUpperCase(), name.trim());
+      await session.joinRoom(roomId.trim().toUpperCase(), name.trim(), asObserver);
     }
     setSubmitting(false);
   }
@@ -67,6 +68,11 @@ export default function LandingPage({ session }: { session: RoomSession }) {
               required
             />
           </label>
+          <label className="checkbox-label">
+            <input type="checkbox" checked={asObserver} onChange={(e) => setAsObserver(e.target.checked)} />
+            Join as observer (won't vote)
+          </label>
+
           <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
             {mode === 'create' ? 'Create room' : 'Join room'}
           </button>

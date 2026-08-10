@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { RoomStore, RoomStoreError, recordMissedVotes } from '../src/roomStore.js';
 import type { Participant, Ticket } from '../src/types.js';
 
-function participant(id: string, name: string): Participant {
-  return { id, name, socketId: null, connected: true, missedVotes: 0 };
+function participant(id: string, name: string, isObserver = false): Participant {
+  return { id, name, socketId: null, connected: true, missedVotes: 0, isObserver };
 }
 
 function votingTicket(votes: Array<[string, string]>): Ticket {
@@ -38,6 +38,22 @@ describe('RoomStore.createRoom', () => {
     const { room } = store.createRoom('Alice', T0);
 
     expect(store.getRoom(room.id)).toBe(room);
+  });
+
+  it('creates a non-observer host by default', () => {
+    const store = new RoomStore();
+
+    const { room, participantId } = store.createRoom('Alice', T0);
+
+    expect(room.participants.get(participantId)?.isObserver).toBe(false);
+  });
+
+  it('creates the host as an observer when requested', () => {
+    const store = new RoomStore();
+
+    const { room, participantId } = store.createRoom('Alice', T0, true);
+
+    expect(room.participants.get(participantId)?.isObserver).toBe(true);
   });
 });
 
@@ -87,6 +103,35 @@ describe('RoomStore.joinRoom', () => {
     expect(room.participants.size).toBe(2);
     expect(room.participants.get(bobId)?.connected).toBe(true);
     expect(room.participants.get(hostId)?.connected).toBe(true);
+  });
+
+  it('joins as a non-observer by default', () => {
+    const store = new RoomStore();
+    const { room } = store.createRoom('Alice', T0);
+
+    const { participantId } = store.joinRoom(room.id, 'Bob', T0);
+
+    expect(room.participants.get(participantId)?.isObserver).toBe(false);
+  });
+
+  it('joins as an observer when requested', () => {
+    const store = new RoomStore();
+    const { room } = store.createRoom('Alice', T0);
+
+    const { participantId } = store.joinRoom(room.id, 'Bob', T0, true);
+
+    expect(room.participants.get(participantId)?.isObserver).toBe(true);
+  });
+
+  it('reclaiming an identity keeps its existing observer status regardless of the new join flag', () => {
+    const store = new RoomStore();
+    const { room } = store.createRoom('Alice', T0);
+    const { participantId: bobId } = store.joinRoom(room.id, 'Bob', T0, true);
+    store.disconnectParticipant(room.id, bobId, T0 + 1000);
+
+    store.joinRoom(room.id, 'bob', T0 + 2000, false);
+
+    expect(room.participants.get(bobId)?.isObserver).toBe(true);
   });
 });
 
@@ -197,6 +242,18 @@ describe('recordMissedVotes', () => {
 
     expect(participants.get('p1')?.missedVotes).toBe(0);
     expect(participants.get('p2')?.missedVotes).toBe(1);
+  });
+
+  it('does not increment observers, since they are never expected to vote', () => {
+    const participants = new Map([
+      ['p1', participant('p1', 'Alice')],
+      ['p2', participant('p2', 'Carol', true)],
+    ]);
+    const ticket = votingTicket([['p1', '5']]);
+
+    recordMissedVotes(ticket, participants);
+
+    expect(participants.get('p2')?.missedVotes).toBe(0);
   });
 
   it('accumulates across multiple reveals', () => {
